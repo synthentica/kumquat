@@ -4,10 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The corpus is heavy on macOS minutes, so it only runs by hand (Actions > CI > Run workflow),
+  # for example before a release.
   workflow_dispatch:
-  # The corpus is heavy on macOS minutes, so it runs nightly and by hand rather than on every push.
-  schedule:
-    - cron: "0 3 * * *"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -88,10 +87,10 @@ jobs:
           git commit -qm "Previews for ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" previews
 
-  # Converts ~50 hard real-world files and checks every result with outside tools.
+  # Converts ~80 hard real-world files and checks every result with outside tools.
   corpus:
     needs: ffmpeg
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 150
     steps:
