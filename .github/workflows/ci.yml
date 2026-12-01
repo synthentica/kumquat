@@ -22,10 +22,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Cache FFmpeg
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .ffmpeg/bin
           key: ffmpeg-${{ hashFiles('scripts/build-ffmpeg.sh') }}
@@ -40,11 +40,11 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Toolchain
         run: swift --version
       - name: Restore FFmpeg
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .ffmpeg/bin
           key: ffmpeg-${{ hashFiles('scripts/build-ffmpeg.sh') }}
@@ -65,7 +65,7 @@ jobs:
         run: |
           build/Kumquat.app/Contents/MacOS/Kumquat --benchmark build/previews/benchmark.json | tee build/benchmark.txt
           { echo '### Budgets on the CI runner'; echo '```'; cat build/benchmark.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Kumquat
           path: |
@@ -95,20 +95,20 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check for a manifest
         id: check
         run: '[ -f Tests/Corpus/manifest.json ] || { echo "::notice::No corpus manifest yet"; echo skip=1 >> "$GITHUB_OUTPUT"; }'
       - name: Restore FFmpeg
         if: steps.check.outputs.skip != '1'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .ffmpeg/bin
           key: ffmpeg-${{ hashFiles('scripts/build-ffmpeg.sh') }}
           fail-on-cache-miss: true
       - name: Cache corpus files
         if: steps.check.outputs.skip != '1'
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .corpus/files
           key: corpus-${{ hashFiles('Tests/Corpus/manifest.json') }}
@@ -129,7 +129,7 @@ jobs:
       - name: Summary
         if: always() && steps.check.outputs.skip != '1'
         run: '[ -f .corpus/report.md ] && cat .corpus/report.md >> "$GITHUB_STEP_SUMMARY" || true'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && steps.check.outputs.skip != '1'
         with:
           name: corpus-report
