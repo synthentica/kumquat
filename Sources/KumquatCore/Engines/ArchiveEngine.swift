@@ -23,7 +23,12 @@ public enum ArchiveEngine {
         if kind == .gzip, urls.count > 1 || first.isDirectory { throw OperationError.failed("GZIP compresses one file at a time.") }
         let name = urls.count == 1 ? first.lastPathComponent : "Archive"
         let output = context.destination(for: first, name: name, extension: kind.fileExtension)
-        let entries = urls.map { $0.deletingLastPathComponent() == parent ? $0.lastPathComponent : $0.path }
+        // A name starting with "-" would be read as an option by zip and tar, so it gets a "./" in front.
+        let entries = urls.map { url -> String in
+            guard url.deletingLastPathComponent() == parent else { return url.path }
+            let name = url.lastPathComponent
+            return name.hasPrefix("-") ? "./" + name : name
+        }
         do {
             switch kind {
             case .zip where urls.count == 1:

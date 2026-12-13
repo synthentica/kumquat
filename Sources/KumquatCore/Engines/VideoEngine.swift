@@ -223,6 +223,12 @@ public enum VideoEngine {
             }
             cursor = cursor + duration
         }
+        // Clips without sound left an empty sound track behind, which the export can refuse.
+        let filled = [videoTrack, audioTrack].compactMap { $0 }.filter { !$0.segments.isEmpty }
+        guard !filled.isEmpty else { throw OperationError.failed("The files have no video or sound to merge.") }
+        for track in [videoTrack, audioTrack].compactMap({ $0 }) where track.segments.isEmpty {
+            composition.removeTrack(track)
+        }
         let output = context.destination(for: urls[0], name: "Merged video", extension: "mp4")
         try await export(composition, preset: AVAssetExportPresetHighestQuality, as: .mp4, to: output)
         return output

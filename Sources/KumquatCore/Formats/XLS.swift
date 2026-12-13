@@ -169,8 +169,7 @@ public enum XLS {
     }
 
     static func format(_ value: Double) -> String {
-        if value.rounded() == value, abs(value) < 1e15 { return String(Int64(value)) }
-        return String(value)
+        XLSX.displayNumber(value)
     }
 
     /// Reads BIFF8 Unicode strings, which may continue across record boundaries.

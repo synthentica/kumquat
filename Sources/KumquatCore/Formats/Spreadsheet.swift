@@ -135,9 +135,7 @@ public enum XLSX {
 
         var shared: [String] = []
         if let strings = try? XMLDocument(contentsOf: xl.appendingPathComponent("sharedStrings.xml"), options: []) {
-            shared = strings.elements(named: "si").map { item in
-                item.elements(named: "t").compactMap(\.stringValue).joined()
-            }
+            shared = strings.elements(named: "si").map(text(of:))
         }
 
         let dates = DateStyles(xl: xl)
@@ -154,9 +152,9 @@ public enum XLSX {
                 let value: String
                 switch cell.attributeValue("t") {
                 case "s": value = Int(raw).flatMap { shared.indices.contains($0) ? shared[$0] : nil } ?? ""
-                case "inlineStr": value = cell.elements(named: "t").compactMap(\.stringValue).joined()
+                case "inlineStr": value = cell.firstElement(named: "is").map(text(of:)) ?? ""
                 case "b": value = raw == "1" ? "TRUE" : "FALSE"
-                case nil, "n": value = dates.text(for: raw, style: cell.attributeValue("s")) ?? raw
+                case nil, "n": value = dates.text(for: raw, style: cell.attributeValue("s")) ?? number(raw)
                 default: value = raw
                 }
                 while values.count < column { values.append("") }
@@ -166,6 +164,34 @@ public enum XLSX {
         }
         let width = rows.map(\.count).max() ?? 0
         return rows.map { $0 + Array(repeating: "", count: width - $0.count) }
+    }
+
+    /// The text of a string item, its runs joined. Japanese workbooks add the reading of each word in phonetic runs
+    /// (`rPh`), which aren't part of the text: "東京" came out as "東京トウキョウ".
+    static func text(of item: XMLElement) -> String {
+        item.elements(named: "t")
+            .filter { $0.parent.flatMap { $0 as? XMLElement }?.localName != "rPh" }
+            .compactMap(\.stringValue)
+            .joined()
+    }
+
+    /// A stored number as Excel shows it. Excel saves results like 0.1 + 0.2 with all 17 digits
+    /// ("0.30000000000000004") but never shows more than 15, so the CSV gets the 15 too.
+    static func number(_ raw: String) -> String {
+        let mantissa = raw.prefix { $0 != "e" && $0 != "E" }
+        let digits = mantissa.filter(\.isNumber).drop { $0 == "0" }.count
+        // Whole numbers are kept digit for digit: a long one is more likely an ID than a sum.
+        guard mantissa.contains("."), digits > 15, let value = Double(raw) else { return raw }
+        return displayNumber(value)
+    }
+
+    /// A number with at most 15 significant digits, without an exponent where Excel wouldn't use one.
+    static func displayNumber(_ value: Double) -> String {
+        guard value.isFinite else { return String(value) }
+        if value.rounded() == value, abs(value) < 1e15 { return String(Int64(value)) }
+        let magnitude = abs(value)
+        guard magnitude >= 1e-4, magnitude < 1e15 else { return String(value) }
+        return String(format: "%.15g", value)
     }
 
     /// The cell styles that show a number as a date or a time. Excel keeps dates as day counts, so without these

@@ -91,8 +91,21 @@ public enum Subtitles {
             .joined(separator: "\n") + "\n"
     }
 
+    /// WebVTT text as SRT players expect it. VTT writes "&" and "<" as "&amp;" and "&lt;", and marks voices,
+    /// classes and karaoke times with tags SRT doesn't have, which players showed as they were.
+    /// Bold, italic and underline are the same in both and stay.
+    static func fromVTT(_ text: String) -> String {
+        let tags = text.replacingOccurrences(of: #"<(?!/?(?:b|i|u)>)[^>]*>"#, with: "", options: .regularExpression)
+        // "&amp;" last, so "&amp;lt;" stays the text "&lt;".
+        let entities = [("&lt;", "<"), ("&gt;", ">"), ("&nbsp;", "\u{00A0}"), ("&lrm;", "\u{200E}"), ("&rlm;", "\u{200F}"), ("&amp;", "&")]
+        return entities.reduce(tags) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
     public static func convert(_ url: URL, to format: FileFormat, context: OperationContext) throws -> URL {
-        let cues = parse(try readText(url))
+        var cues = parse(try readText(url))
+        if FileFormat.detect(url) == .vtt, format != .vtt {
+            cues = cues.map { SubtitleCue(start: $0.start, end: $0.end, text: fromVTT($0.text)) }
+        }
         guard !cues.isEmpty else { throw OperationError.failed("No subtitles found in \(url.lastPathComponent).") }
         let output = context.destination(for: url, extension: format.primaryExtension)
         let text: String

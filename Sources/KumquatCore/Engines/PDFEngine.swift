@@ -92,8 +92,10 @@ public enum PDFEngine {
         return folder
     }
 
+    /// Draws the page's crop box, the part Preview and every PDF reader show. The media box around it can hold a
+    /// print shop's bleed and crop marks, which used to come out around the page.
     static func render(_ page: PDFPage, dpi: CGFloat) throws -> CGImage {
-        let box = page.bounds(for: .mediaBox)
+        let box = page.bounds(for: .cropBox)
         let quarterTurned = (page.rotation / 90) % 2 != 0
         let size = quarterTurned ? CGSize(width: box.height, height: box.width) : box.size
         var scale = dpi / 72
@@ -110,8 +112,8 @@ public enum PDFEngine {
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.interpolationQuality = .high
         context.scaleBy(x: scale, y: scale)
-        page.transform(context, for: .mediaBox)
-        page.draw(with: .mediaBox, to: context)
+        page.transform(context, for: .cropBox)
+        page.draw(with: .cropBox, to: context)
         guard let image = context.makeImage() else { throw OperationError.failed("Couldn't render the page.") }
         return image
     }

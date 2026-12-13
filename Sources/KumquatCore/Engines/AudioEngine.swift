@@ -74,10 +74,18 @@ public enum AudioEngine {
     /// Keeps lossless files lossless; everything else becomes AAC.
     static func encoding(matching url: URL) -> Encoding {
         switch FileFormat.detect(url) {
-        case .wav: .wav
-        case .aiff: .aiff
-        case .flac: .flac
-        default: .aac(bitRate: 192_000)
+        case .wav: return .wav
+        case .aiff: return .aiff
+        case .flac: return .flac
+        case .m4a, .caf:
+            // An .m4a or .caf can hold Apple Lossless or plain PCM, which a tool shouldn't make lossy.
+            let format = (try? AVAudioFile(forReading: url))?.fileFormat.streamDescription.pointee.mFormatID
+            switch format {
+            case kAudioFormatAppleLossless: return .alac
+            case kAudioFormatLinearPCM: return .aiff
+            default: return .aac(bitRate: 192_000)
+            }
+        default: return .aac(bitRate: 192_000)
         }
     }
 
@@ -99,7 +107,8 @@ public enum AudioEngine {
         }
         guard peak > 0.0001 else { throw OperationError.failed("The audio is silent.") }
         let gain = 0.98 / peak
-        guard abs(gain - 1) > 0.01 else { throw OperationError.failed("The audio is already as loud as it gets.") }
+        // Only ever louder: a file that already peaks at full scale, like most music, used to come out a little quieter.
+        guard gain > 1.01 else { throw OperationError.failed("The audio is already as loud as it gets.") }
         return try rewrite(url, suffix: "normalized", context: context) { buffer in
             var scale = gain
             for channel in 0..<Int(buffer.format.channelCount) {
@@ -239,6 +248,9 @@ public enum AudioEngine {
             }
             cursor = cursor + duration
         }
+        if let track, track.segments.isEmpty {
+            throw OperationError.failed("The files have no sound to merge.")
+        }
         let output = context.destination(for: urls[0], name: "Merged audio", extension: "m4a")
         try await VideoEngine.export(composition, preset: AVAssetExportPresetAppleM4A, as: .m4a, to: output)
         return output
@@ -250,6 +262,10 @@ public enum AudioEngine {
         let inputFormat = source.processingFormat
         var settings = settings
         settings[AVSampleRateKey] = inputFormat.sampleRate
+        if settings[AVFormatIDKey] as? AudioFormatID == kAudioFormatMPEG4AAC {
+            // The AAC encoder stops at 48 kHz, so Compress failed on 88.2 and 96 kHz recordings. They're resampled.
+            settings[AVSampleRateKey] = min(inputFormat.sampleRate, 48_000)
+        }
         settings[AVNumberOfChannelsKey] = channels ?? inputFormat.channelCount
         let destination = try AVAudioFile(forWriting: output, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
         let outputFormat = destination.processingFormat
