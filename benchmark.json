@@ -1,0 +1,143 @@
+{
+  "date" : "2026-12-13T19:59:52Z",
+  "idle_threads" : [
+    {
+      "name" : "main",
+      "percent" : 0.01
+    }
+  ],
+  "machine" : {
+    "arch" : "arm64",
+    "cores" : 3,
+    "memory_gb" : 7,
+    "os" : "Version 15.8.3 (Build 24H241)"
+  },
+  "results" : [
+    {
+      "id" : "wheel_open_first_ms",
+      "limit" : 50,
+      "pass" : false,
+      "title" : "Wheel opens the first time",
+      "unit" : "ms",
+      "value" : 51.450000000000003
+    },
+    {
+      "id" : "wheel_open_median_ms",
+      "limit" : 16,
+      "pass" : false,
+      "title" : "Wheel opens (median)",
+      "unit" : "ms",
+      "value" : 17.960000000000001
+    },
+    {
+      "id" : "wheel_open_p95_ms",
+      "limit" : 50,
+      "pass" : true,
+      "title" : "Wheel opens (95th percentile)",
+      "unit" : "ms",
+      "value" : 43.909999999999997
+    },
+    {
+      "id" : "first_feedback_p95_ms",
+      "limit" : 100,
+      "pass" : true,
+      "title" : "Feedback after a drop (95th percentile)",
+      "unit" : "ms",
+      "value" : 11.23
+    },
+    {
+      "id" : "idle_cpu_percent",
+      "limit" : 0.10000000000000001,
+      "pass" : true,
+      "title" : "Processor use while idle",
+      "unit" : "%",
+      "value" : 0.01
+    },
+    {
+      "id" : "idle_memory_mb",
+      "limit" : 40,
+      "pass" : true,
+      "title" : "Memory while idle",
+      "unit" : "MB",
+      "value" : 24.66
+    },
+    {
+      "id" : "photo_12mp_to_jpeg_ms",
+      "limit" : 250,
+      "pass" : false,
+      "title" : "12 MP photo to JPEG",
+      "unit" : "ms",
+      "value" : 302.89999999999998
+    },
+    {
+      "id" : "pdf_20_pages_to_png_ms",
+      "limit" : 3000,
+      "pass" : false,
+      "title" : "20 PDF pages to PNG at 300 DPI",
+      "unit" : "ms",
+      "value" : 4104.4899999999998
+    },
+    {
+      "id" : "audio_3min_to_flac_ms",
+      "limit" : 1500,
+      "pass" : true,
+      "title" : "3 minutes of audio to FLAC",
+      "unit" : "ms",
+      "value" : 963.11000000000001
+    },
+    {
+      "id" : "video_1080p_10s_to_mp4_ms",
+      "limit" : 500,
+      "pass" : true,
+      "title" : "10 s 1080p MOV to MP4",
+      "unit" : "ms",
+      "value" : 14.029999999999999
+    }
+  ],
+  "wheel_open_steps" : [
+    [
+      {
+        "ms" : 1.2,
+        "step" : "operations"
+      },
+      {
+        "ms" : 4.0999999999999996,
+        "step" : "order front"
+      },
+      {
+        "ms" : 37.600000000000001,
+        "step" : "state"
+      },
+      {
+        "ms" : 0,
+        "step" : "draw"
+      },
+      {
+        "ms" : 8.5999999999999996,
+        "step" : "flush"
+      }
+    ],
+    [
+      {
+        "ms" : 0.69999999999999996,
+        "step" : "operations"
+      },
+      {
+        "ms" : 0.5,
+        "step" : "order front"
+      },
+      {
+        "ms" : 15.5,
+        "step" : "state"
+      },
+      {
+        "ms" : 0,
+        "step" : "draw"
+      },
+      {
+        "ms" : 16.100000000000001,
+        "step" : "flush"
+      }
+    ]
+  ]
+}
