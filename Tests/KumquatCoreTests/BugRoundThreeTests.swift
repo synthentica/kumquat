@@ -137,12 +137,22 @@ final class BugRoundThreeTests: XCTestCase {
 
     // MARK: PDF
 
-    func color(_ image: CGImage, x: Int, y: Int) throws -> (Int, Int, Int) {
+    /// The color at a pixel, by name. Color matching moves the values a little, so each channel is only high or low.
+    func color(_ image: CGImage, x: Int, y: Int) throws -> String {
         let context = try XCTUnwrap(ImageEngine.makeContext(width: image.width, height: image.height, alpha: true))
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         let pixels = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: context.bytesPerRow * image.height)
         let offset = y * context.bytesPerRow + x * 4
-        return (Int(pixels[offset]), Int(pixels[offset + 1]), Int(pixels[offset + 2]))
+        let rgb = (pixels[offset] > 128, pixels[offset + 1] > 128, pixels[offset + 2] > 128)
+        switch rgb {
+        case (true, false, false): return "red"
+        case (false, true, false): return "green"
+        case (false, false, true): return "blue"
+        case (true, true, false): return "yellow"
+        case (false, false, false): return "black"
+        case (true, true, true): return "white"
+        default: return "rgb(\(pixels[offset]), \(pixels[offset + 1]), \(pixels[offset + 2]))"
+        }
     }
 
     /// A page turned a quarter, with a crop box away from the corner: each quarter of the crop box has its own color,
@@ -172,17 +182,17 @@ final class BugRoundThreeTests: XCTestCase {
         let upright = try PDFEngine.render(page, dpi: 72)
         XCTAssertTrue((upright.width, upright.height) == (120, 100))
         // Rows of the bitmap run from the top.
-        XCTAssertTrue(try color(upright, x: 2, y: 2) == (0, 0, 255), "top left blue")
-        XCTAssertTrue(try color(upright, x: 117, y: 97) == (0, 255, 0), "bottom right green")
+        XCTAssertEqual(try color(upright, x: 2, y: 2), "blue", "top left blue")
+        XCTAssertEqual(try color(upright, x: 117, y: 97), "green", "bottom right green")
 
         // A quarter turn clockwise: the left edge becomes the top.
         page.rotation = 90
         let turned = try PDFEngine.render(page, dpi: 72)
         XCTAssertTrue((turned.width, turned.height) == (100, 120))
-        XCTAssertTrue(try color(turned, x: 2, y: 2) == (255, 0, 0), "top left red")
-        XCTAssertTrue(try color(turned, x: 97, y: 2) == (0, 0, 255), "top right blue")
-        XCTAssertTrue(try color(turned, x: 97, y: 117) == (255, 255, 0), "bottom right yellow")
-        XCTAssertTrue(try color(turned, x: 2, y: 117) == (0, 255, 0), "bottom left green")
+        XCTAssertEqual(try color(turned, x: 2, y: 2), "red", "top left red")
+        XCTAssertEqual(try color(turned, x: 97, y: 2), "blue", "top right blue")
+        XCTAssertEqual(try color(turned, x: 97, y: 117), "yellow", "bottom right yellow")
+        XCTAssertEqual(try color(turned, x: 2, y: 117), "green", "bottom left green")
     }
 
     /// A page with bleed: a 200 pt media box around a 100 pt crop box, with a red frame in the bleed.
