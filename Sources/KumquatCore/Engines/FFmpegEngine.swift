@@ -33,7 +33,9 @@ public enum FFmpegEngine {
         case .aiff: ["-vn", "-c:a", "pcm_s16be"]
         case .m4a: ["-vn", "-c:a", "aac", "-b:a", "256k"]
         case .webm: ["-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-c:a", "libopus"]
-        case .mkv: ["-map", "0", "-c", "copy"]
+        // Picture, sound and subtitles only: Matroska takes no data tracks, like the timecode and metadata tracks in
+        // iPhone and camera videos, and no MP4 (mov_text) subtitles, so "-map 0" failed on both. Subtitles become SRT.
+        case .mkv: ["-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-c:s", "srt"]
         case .wma: ["-vn", "-c:a", "wmav2", "-b:a", "192k"]
         case .avi: ["-c:v", "mpeg4", "-q:v", "3", "-c:a", "libmp3lame", "-q:a", "3"]
         case .wmv: ["-c:v", "wmv2", "-q:v", "3", "-c:a", "wmav2", "-b:a", "192k"]
@@ -165,6 +167,8 @@ public enum FFmpegEngine {
     /// which takes a moment instead of a re-encode. Constant-quality hardware encoding needs Apple silicon,
     /// so Intel Macs fall back to a bitrate.
     static func attempts(for format: FileFormat, codec: String?) -> [[String]] {
+        // Picture subtitles (DVD, Blu-ray) can't become SRT, so a second try leaves the subtitles out.
+        if format == .mkv { return [arguments(for: .mkv), ["-map", "0:v?", "-map", "0:a?", "-c", "copy"]] }
         guard [.mp4, .mov, .m4v].contains(format) else { return [arguments(for: format)] }
         var attempts: [[String]] = []
         switch codec ?? "" {

@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import KumquatCore
 import Quartz
 
@@ -111,8 +112,24 @@ enum FloatingPreview {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    /// Sized from the image's header only. Loading it as an NSImage read the whole file on the main thread first,
+    /// which froze the app for seconds on a large video.
     private static func previewSize(for url: URL) -> NSSize {
-        if let image = NSImage(contentsOf: url), image.size.width > 0, image.size.height > 0 {
+        if url.fileCategory == .image,
+           let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           var width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
+           var height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
+           width > 0, height > 0 {
+            // EXIF orientations 5 to 8 turn the picture a quarter.
+            if let orientation = (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue, orientation >= 5 {
+                swap(&width, &height)
+            }
+            let scale = min(1, 520 / max(width, height))
+            return NSSize(width: max(200, width * scale), height: max(160, height * scale))
+        }
+        // Vector images are small text files, and only NSImage knows their size.
+        if FileFormat.detect(url) == .svg, let image = NSImage(contentsOf: url), image.size.width > 0, image.size.height > 0 {
             let scale = min(1, 520 / max(image.size.width, image.size.height))
             return NSSize(width: max(200, image.size.width * scale), height: max(160, image.size.height * scale))
         }
