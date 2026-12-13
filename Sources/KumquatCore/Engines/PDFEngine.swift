@@ -112,7 +112,8 @@ public enum PDFEngine {
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.interpolationQuality = .high
         context.scaleBy(x: scale, y: scale)
-        page.transform(context, for: .cropBox)
+        // Drawing a box moves it to the origin by itself. With `transform(_:for:)` on top it moved twice, which only
+        // went unnoticed while the box was the media box, whose corner is almost always at zero.
         page.draw(with: .cropBox, to: context)
         guard let image = context.makeImage() else { throw OperationError.failed("Couldn't render the page.") }
         return image

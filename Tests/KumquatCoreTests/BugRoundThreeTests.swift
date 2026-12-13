@@ -137,6 +137,54 @@ final class BugRoundThreeTests: XCTestCase {
 
     // MARK: PDF
 
+    func color(_ image: CGImage, x: Int, y: Int) throws -> (Int, Int, Int) {
+        let context = try XCTUnwrap(ImageEngine.makeContext(width: image.width, height: image.height, alpha: true))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let pixels = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: context.bytesPerRow * image.height)
+        let offset = y * context.bytesPerRow + x * 4
+        return (Int(pixels[offset]), Int(pixels[offset + 1]), Int(pixels[offset + 2]))
+    }
+
+    /// A page turned a quarter, with a crop box away from the corner: each quarter of the crop box has its own color,
+    /// and the image shows them where Preview does.
+    func testTurnedPagesWithACropBox() throws {
+        let url = dir.appendingPathComponent("turned.pdf")
+        var media = CGRect(x: 0, y: 0, width: 300, height: 200)
+        let pdf = try XCTUnwrap(CGContext(url as CFURL, mediaBox: &media, nil))
+        let crop = CGRect(x: 100, y: 50, width: 120, height: 100)
+        pdf.beginPDFPage([kCGPDFContextCropBox: withUnsafeBytes(of: crop) { Data($0) } as CFData] as CFDictionary)
+        pdf.setFillColor(CGColor(gray: 0, alpha: 1))
+        pdf.fill(media)
+        let quarters: [(CGRect, CGColor)] = [
+            (CGRect(x: 100, y: 50, width: 60, height: 50), CGColor(red: 1, green: 0, blue: 0, alpha: 1)),   // bottom left: red
+            (CGRect(x: 160, y: 50, width: 60, height: 50), CGColor(red: 0, green: 1, blue: 0, alpha: 1)),   // bottom right: green
+            (CGRect(x: 100, y: 100, width: 60, height: 50), CGColor(red: 0, green: 0, blue: 1, alpha: 1)),  // top left: blue
+            (CGRect(x: 160, y: 100, width: 60, height: 50), CGColor(red: 1, green: 1, blue: 0, alpha: 1)),  // top right: yellow
+        ]
+        for (rect, color) in quarters {
+            pdf.setFillColor(color)
+            pdf.fill(rect)
+        }
+        pdf.endPDFPage()
+        pdf.closePDF()
+
+        let page = try XCTUnwrap(PDFDocument(url: url)?.page(at: 0))
+        let upright = try PDFEngine.render(page, dpi: 72)
+        XCTAssertTrue((upright.width, upright.height) == (120, 100))
+        // Rows of the bitmap run from the top.
+        XCTAssertTrue(try color(upright, x: 2, y: 2) == (0, 0, 255), "top left blue")
+        XCTAssertTrue(try color(upright, x: 117, y: 97) == (0, 255, 0), "bottom right green")
+
+        // A quarter turn clockwise: the left edge becomes the top.
+        page.rotation = 90
+        let turned = try PDFEngine.render(page, dpi: 72)
+        XCTAssertTrue((turned.width, turned.height) == (100, 120))
+        XCTAssertTrue(try color(turned, x: 2, y: 2) == (255, 0, 0), "top left red")
+        XCTAssertTrue(try color(turned, x: 97, y: 2) == (0, 0, 255), "top right blue")
+        XCTAssertTrue(try color(turned, x: 97, y: 117) == (255, 255, 0), "bottom right yellow")
+        XCTAssertTrue(try color(turned, x: 2, y: 117) == (0, 255, 0), "bottom left green")
+    }
+
     /// A page with bleed: a 200 pt media box around a 100 pt crop box, with a red frame in the bleed.
     func testPageImagesShowTheCropBoxOnly() throws {
         let url = dir.appendingPathComponent("bleed.pdf")
@@ -207,8 +255,9 @@ final class BugRoundThreeTests: XCTestCase {
     func testAppleLosslessStaysLossless() throws {
         let alac = try makeTone(sampleRate: 44_100, amplitude: 0.3, settings: AudioEngine.Encoding.alac.settings, name: "song.m4a")
         let mono = try AudioEngine.mono(alac, context: context)
-        let format = try AVAudioFile(forReading: mono).fileFormat.streamDescription.pointee.mFormatID
-        XCTAssertEqual(format, kAudioFormatAppleLossless)
+        let file = try AVAudioFile(forReading: mono)
+        XCTAssertEqual((file.fileFormat.settings[AVFormatIDKey] as? NSNumber)?.uint32Value, kAudioFormatAppleLossless)
+        XCTAssertEqual(file.fileFormat.channelCount, 1)
         XCTAssertEqual(mono.pathExtension, "m4a")
     }
 

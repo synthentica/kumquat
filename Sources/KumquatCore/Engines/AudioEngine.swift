@@ -79,10 +79,11 @@ public enum AudioEngine {
         case .flac: return .flac
         case .m4a, .caf:
             // An .m4a or .caf can hold Apple Lossless or plain PCM, which a tool shouldn't make lossy.
-            let format = (try? AVAudioFile(forReading: url))?.fileFormat.streamDescription.pointee.mFormatID
+            // From the settings: a stream description read through a file that's already gone came back empty.
+            let format = ((try? AVAudioFile(forReading: url))?.fileFormat.settings[AVFormatIDKey] as? NSNumber)?.uint32Value
             switch format {
-            case kAudioFormatAppleLossless: return .alac
-            case kAudioFormatLinearPCM: return .aiff
+            case kAudioFormatAppleLossless?: return .alac
+            case kAudioFormatLinearPCM?: return .aiff
             default: return .aac(bitRate: 192_000)
             }
         default: return .aac(bitRate: 192_000)
