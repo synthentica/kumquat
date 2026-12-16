@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # The corpus is heavy on macOS minutes, so it runs nightly and by hand rather than on every push.
+  # The corpus is heavy on macOS minutes, so it runs on Sundays at 03:00 UTC and on demand.
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 3 * * 0"
 
 concurrency:
   group: ci-${{ github.ref }}
